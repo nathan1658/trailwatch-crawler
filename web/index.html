@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TrailWatch Field Atlas — Local Activity Map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./vendor/leaflet.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="light">
+  <div class="app-shell" id="appShell">
+    <aside class="explorer-rail" id="explorerRail" aria-label="Activity Explorer">
+      <header class="masthead">
+        <div class="masthead-top">
+          <div>
+            <p class="kicker">PERSONAL ARCHIVE · TRAILWATCH</p>
+            <h1>HK Field Atlas</h1>
+          </div>
+          <div class="masthead-actions">
+            <button class="icon-btn" id="syncBtn" title="Sync new records from TrailWatch" hidden>
+              Sync
+            </button>
+            <button class="icon-btn" id="themeBtn" title="Toggle Light/Dark Survey theme (d)">
+              Dark
+            </button>
+          </div>
+        </div>
+
+        <div class="stats-strip" id="statsStrip">
+          <div class="stat-cell">
+            <span class="stat-val" id="statHikes">—</span>
+            <span class="stat-lbl">Hikes</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-val" id="statDistance">—</span>
+            <span class="stat-lbl">km</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-val" id="statAscent">—</span>
+            <span class="stat-lbl">m gain</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-val" id="statHours">—</span>
+            <span class="stat-lbl">hours</span>
+          </div>
+        </div>
+
+        <nav class="rail-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="tracks" role="tab" aria-selected="true">
+            Tracks <span class="tab-count" id="tabTrackCount">0</span>
+          </button>
+          <button class="tab-btn" data-tab="analytics" role="tab" aria-selected="false">
+            Analytics
+          </button>
+        </nav>
+      </header>
+
+      <section class="tab-panel active" id="panelTracks" role="tabpanel">
+        <div class="controls-block">
+          <div class="search-row">
+            <input
+              id="searchInput"
+              type="search"
+              placeholder="Search hikes, dates, districts, ID… (/)"
+              autocomplete="off"
+            />
+            <button class="ghost-btn" id="resetFiltersBtn" title="Reset all filters">Reset</button>
+          </div>
+
+          <div class="chip-group" aria-label="Year filter">
+            <span class="group-label">Year</span>
+            <div class="chips" id="yearChips"></div>
+          </div>
+
+          <div class="chip-group" aria-label="District filter">
+            <span class="group-label">District</span>
+            <div class="chips" id="districtChips"></div>
+          </div>
+
+          <div class="toolbar-row">
+            <label class="inline-field">
+              <span>Month</span>
+              <select id="monthSelect">
+                <option value="">All</option>
+                <option value="01">Jan</option>
+                <option value="02">Feb</option>
+                <option value="03">Mar</option>
+                <option value="04">Apr</option>
+                <option value="05">May</option>
+                <option value="06">Jun</option>
+                <option value="07">Jul</option>
+                <option value="08">Aug</option>
+                <option value="09">Sep</option>
+                <option value="10">Oct</option>
+                <option value="11">Nov</option>
+                <option value="12">Dec</option>
+              </select>
+            </label>
+
+            <label class="inline-field">
+              <span>Sort</span>
+              <select id="sortSelect">
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="distance">Longest</option>
+                <option value="ascent">Most Ascent</option>
+                <option value="duration">Longest Time</option>
+                <option value="elevation">Highest Peak</option>
+                <option value="difficulty">Hardest</option>
+              </select>
+            </label>
+
+            <button class="ghost-btn" id="advancedToggle" aria-expanded="false">
+              Filters
+            </button>
+          </div>
+
+          <div class="advanced-panel" id="advancedPanel" hidden>
+            <div class="adv-grid">
+              <label>
+                <span>Min km</span>
+                <input id="minDistInput" type="number" min="0" step="0.5" placeholder="0" />
+              </label>
+              <label>
+                <span>Max km</span>
+                <input id="maxDistInput" type="number" min="0" step="0.5" placeholder="Any" />
+              </label>
+              <label>
+                <span>Min Ascent m</span>
+                <input id="minAscentInput" type="number" min="0" step="50" placeholder="0" />
+              </label>
+              <label>
+                <span>Min Difficulty</span>
+                <select id="minDiffSelect">
+                  <option value="">Any</option>
+                  <option value="3">3+</option>
+                  <option value="5">5+</option>
+                  <option value="6">6+</option>
+                  <option value="7">7+</option>
+                  <option value="8">8+</option>
+                </select>
+              </label>
+              <label>
+                <span>Visibility</span>
+                <select id="visibilitySelect">
+                  <option value="">All</option>
+                  <option value="public">Public</option>
+                  <option value="friends">Friends</option>
+                  <option value="private">Private</option>
+                </select>
+              </label>
+              <label class="checkbox-field">
+                <input id="inViewportCheck" type="checkbox" />
+                <span>In Map View</span>
+              </label>
+            </div>
+            <div class="export-row">
+              <button class="ghost-btn" id="exportCsvBtn">Export CSV</button>
+              <button class="ghost-btn" id="exportGeoJsonBtn">Export GeoJSON</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-list" id="trackList" role="list"></div>
+      </section>
+
+      <section class="tab-panel" id="panelAnalytics" role="tabpanel" hidden>
+        <div class="analytics-wrap">
+          <div class="analytics-header">
+            <span class="group-label">Metric</span>
+            <div class="segmented" id="analyticsMetricGroup">
+              <button class="seg-btn active" data-metric="distance">km</button>
+              <button class="seg-btn" data-metric="ascent">Ascent</button>
+              <button class="seg-btn" data-metric="count">Hikes</button>
+              <button class="seg-btn" data-metric="hours">Hours</button>
+            </div>
+          </div>
+
+          <div class="chart-section">
+            <div class="section-head">
+              <h2>By Year</h2>
+              <span class="hint">Click bar to filter</span>
+            </div>
+            <div id="chartYearly" class="svg-host"></div>
+          </div>
+
+          <div class="chart-section">
+            <div class="section-head">
+              <h2>By Month (Seasonality)</h2>
+            </div>
+            <div id="chartMonthly" class="svg-host"></div>
+          </div>
+
+          <div class="chart-section">
+            <div class="section-head">
+              <h2>Calendar Activity</h2>
+              <select id="calYearSelect" class="mini-select"></select>
+            </div>
+            <div id="chartCalendar" class="svg-host"></div>
+          </div>
+
+          <div class="chart-section">
+            <div class="section-head">
+              <h2>By District</h2>
+              <span class="hint">Click bar to filter</span>
+            </div>
+            <div id="chartDistrict" class="svg-host"></div>
+          </div>
+
+          <div class="chart-section">
+            <div class="section-head">
+              <h2>Personal Records</h2>
+              <span class="hint">Click to inspect</span>
+            </div>
+            <div id="recordsList" class="pr-list"></div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <main class="map-stage">
+      <div id="map"></div>
+
+      <div class="map-toolbar">
+        <button class="map-pill" id="toggleRailBtn" title="Collapse/expand sidebar">
+          Panel
+        </button>
+
+        <div class="map-pill-group">
+          <label class="pill-select">
+            <span>Map</span>
+            <select id="basemapSelect">
+              <option value="opentopo">OpenTopoMap</option>
+              <option value="osm">OpenStreetMap</option>
+              <option value="osm_dark">OSM Dark</option>
+              <option value="cyclosm">CyclOSM</option>
+              <option value="osm_hot">OSM HOT</option>
+              <option value="esri_topo">ESRI Topo</option>
+              <option value="satellite">ESRI Imagery</option>
+            </select>
+          </label>
+          <label class="pill-select">
+            <span>Color</span>
+            <select id="colorBySelect">
+              <option value="year">Year</option>
+              <option value="district">District</option>
+              <option value="difficulty">Difficulty</option>
+              <option value="ascent">Ascent</option>
+              <option value="uniform">Uniform</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="map-pill-group">
+          <button class="map-pill" id="trailsOverlayBtn" title="Toggle Waymarked Hiking Trails overlay">
+            Trails
+          </button>
+          <button class="map-pill" id="densityBtn" title="Toggle track overlap density heatmap (h)">
+            Heatmap
+          </button>
+          <button class="map-pill" id="trailheadsBtn" title="Toggle hike start markers">
+            Starts
+          </button>
+        </div>
+
+        <div class="map-pill-group">
+          <button class="map-pill" id="hkViewBtn" title="Zoom to Hong Kong tracks">HK View</button>
+          <button class="map-pill" id="worldViewBtn" title="Zoom to all tracks including outside HK">All Bounds</button>
+          <button class="map-pill" id="fitFilteredBtn" title="Fit currently filtered tracks">Fit Filtered</button>
+        </div>
+      </div>
+
+      <div class="map-legend" id="mapLegend"></div>
+      <div class="cursor-readout" id="cursorReadout">22.3193° N, 114.1694° E</div>
+      <div class="toast" id="toast" hidden></div>
+
+      <section class="inspector-drawer" id="inspectorDrawer" hidden aria-label="Selected Hike Telemetry">
+        <div class="inspector-header">
+          <div class="inspector-title-block">
+            <div class="inspector-meta-line" id="inspMetaLine"></div>
+            <h2 id="inspTitle">—</h2>
+          </div>
+
+          <div class="inspector-metrics" id="inspMetrics"></div>
+
+          <div class="inspector-actions">
+            <div class="replay-controls">
+              <button class="ghost-btn" id="replayBtn" title="Play/Pause track replay (Space)">Play</button>
+              <select id="replaySpeed" class="mini-select" title="Replay speed">
+                <option value="1">1x</option>
+                <option value="5" selected>5x</option>
+                <option value="20">20x</option>
+                <option value="60">60x</option>
+              </select>
+            </div>
+            <button class="ghost-btn" id="speedOverlayBtn" title="Toggle speed overlay on chart">Speed</button>
+            <button class="ghost-btn" id="inspFitBtn">Fit</button>
+            <button class="ghost-btn" id="inspGpxBtn" title="Download GPX 1.1 file">GPX</button>
+            <a class="ghost-btn" id="inspJsonLink" href="#" target="_blank" rel="noopener">JSON</a>
+            <button class="ghost-btn" id="inspCloseBtn" title="Close inspector (Esc)">Close</button>
+          </div>
+        </div>
+
+        <div class="inspector-body">
+          <div class="elevation-readout" id="elevationReadout">
+            Hover elevation profile or click route to inspect telemetry
+          </div>
+          <div class="elevation-chart-host" id="elevationChartHost"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./vendor/leaflet.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
